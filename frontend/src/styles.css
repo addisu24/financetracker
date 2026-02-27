@@ -1,0 +1,9 @@
+body { font-family: Arial; margin: 0; padding: 0; }
+.navbar { display:flex; justify-content:space-between; padding:10px; background:#222; color:white; }
+.navbar button { margin-left:10px; }
+.transaction-form input, .transaction-form select, .transaction-form button { margin:5px; padding:5px; }
+.transaction-list { width:100%; border-collapse: collapse; margin-top:20px; }
+.transaction-list th, td { border:1px solid #ccc; padding:5px; }
+.summary { margin:20px 0; padding:10px; border:1px solid #ccc; }
+.login-page { max-width:400px; margin:50px auto; padding:20px; border:1px solid #ccc; }
+.login-page input, .login-page button { display:block; width:100%; margin:10px 0; padding:10px; }
