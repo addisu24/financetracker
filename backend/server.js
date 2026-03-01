@@ -1,306 +1,294 @@
+require("dotenv").config();
 const express = require("express");
-const mysql = require("mysql2");
+const mysql = require("mysql2/promise");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const cors = require("cors");
-const bcrypt = require("bcrypt");
+const multer = require("multer");
+const path = require("path");
 
 const app = express();
 
-// Middleware
-app.use(cors({
-  origin: "http://localhost:3000",
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"]
-}));
+/* ================= MIDDLEWARE ================= */
+
+app.use(cors());
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use("/uploads", express.static("uploads"));
 
-// MySQL Connection
-const db = mysql.createConnection({
-  host: "localhost",
-  user: "root",
-  password: "", // your mysql password
-  database: "financetracker"
+/* ================= DATABASE ================= */
+
+const db = mysql.createPool({
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
 });
 
-db.connect(err => {
-  if (err) {
-    console.error("MySQL Connection Error:", err);
-    return;
+/* ================= JWT MIDDLEWARE ================= */
+
+const authMiddleware = (req, res, next) => {
+  const token = req.headers.authorization;
+
+  if (!token) {
+    return res.status(401).json({ message: "No token provided" });
   }
-  console.log("MySQL Connected Successfully");
-});
 
-// Test route
-app.get("/", (req, res) => {
-  res.json({ message: "Backend Working" });
-});
-
-// REGISTER
-app.post("/register", async (req, res) => {
   try {
-    console.log("Register request received:", req.body);
-    const { username, password } = req.body;
-
-    if (!username || !password) {
-      return res.status(400).json({ message: "Username and password are required" });
-    }
-
-    // Check if user exists
-    db.query("SELECT * FROM users WHERE username=?", [username], async (err, result) => {
-      if (err) {
-        console.error("Database error:", err);
-        return res.status(500).json({ message: "Database error" });
-      }
-
-      if (result.length > 0) {
-        return res.status(400).json({ message: "Username already exists" });
-      }
-
-      // Hash password and create user
-      const hashed = await bcrypt.hash(password, 10);
-      
-      db.query(
-        "INSERT INTO users (username, password) VALUES (?, ?)",
-        [username, hashed],
-        (err, result) => {
-          if (err) {
-            console.error("Insert error:", err);
-            return res.status(500).json({ message: "Error creating user" });
-          }
-          console.log("User created successfully:", result.insertId);
-          res.status(201).json({ 
-            id: result.insertId, 
-            username: username,
-            message: "Registered successfully" 
-          });
-        }
-      );
-    });
-  } catch (error) {
-    console.error("Register error:", error);
-    res.status(500).json({ message: "Server error" });
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = decoded;
+    next();
+  } catch {
+    return res.status(401).json({ message: "Invalid token" });
   }
+};
+
+/* ================= FILE UPLOAD ================= */
+
+const storage = multer.diskStorage({
+  destination: "./uploads",
+  filename: (req, file, cb) => {
+    cb(null, Date.now() + path.extname(file.originalname));
+  },
 });
 
-// LOGIN
-app.post("/login", (req, res) => {
+const upload = multer({ storage });
+
+/* =====================================================
+                        AUTH
+===================================================== */
+
+/* REGISTER */
+app.post("/api/auth/register", async (req, res) => {
   try {
-    console.log("Login request received:", req.body);
-    const { username, password } = req.body;
+    const {
+      full_name,
+      email,
+      password,
+      security_question,
+      security_answer,
+    } = req.body;
 
-    if (!username || !password) {
-      return res.status(400).json({ message: "Username and password are required" });
-    }
-
-    db.query("SELECT * FROM users WHERE username=?", [username], async (err, result) => {
-      if (err) {
-        console.error("Login query error:", err);
-        return res.status(500).json({ message: "Database error" });
-      }
-
-      if (result.length === 0) {
-        return res.status(401).json({ message: "Invalid username or password" });
-      }
-
-      const user = result[0];
-      const match = await bcrypt.compare(password, user.password);
-
-      if (!match) {
-        return res.status(401).json({ message: "Invalid username or password" });
-      }
-
-      console.log("Login successful for user:", user.id);
-      res.json({ 
-        id: user.id, 
-        username: user.username,
-        message: "Login successful" 
-      });
-    });
-  } catch (error) {
-    console.error("Login error:", error);
-    res.status(500).json({ message: "Server error" });
-  }
-});
-
-// GET transactions
-app.get("/transactions/:userId", (req, res) => {
-  try {
-    const userId = req.params.userId;
-    console.log("Fetching transactions for user:", userId);
-
-    db.query(
-      "SELECT * FROM transactions WHERE user_id=? ORDER BY date DESC",
-      [userId],
-      (err, result) => {
-        if (err) {
-          console.error("Get transactions error:", err);
-          return res.status(500).json({ message: "Error fetching transactions" });
-        }
-        console.log(`Found ${result.length} transactions`);
-        res.json(result);
-      }
+    const [existing] = await db.query(
+      "SELECT id FROM users WHERE email=?",
+      [email]
     );
-  } catch (error) {
-    console.error("Get transactions error:", error);
-    res.status(500).json({ message: "Server error" });
-  }
-});
 
-// CREATE transaction
-app.post("/transactions", (req, res) => {
-  try {
-    console.log("Create transaction request:", req.body);
-    const { user_id, amount, type, category, description, date } = req.body;
-
-    if (!user_id || !amount || !type || !category || !date) {
-      return res.status(400).json({ 
-        message: "Missing required fields",
-        received: { user_id, amount, type, category, date }
-      });
+    if (existing.length > 0) {
+      return res.status(400).json({ message: "Email already exists" });
     }
 
-    const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      return res.status(400).json({ message: "Amount must be a positive number" });
-    }
-
-    if (!['income', 'expense'].includes(type)) {
-      return res.status(400).json({ message: "Type must be 'income' or 'expense'" });
-    }
-
-    const query = "INSERT INTO transactions (user_id, amount, type, category, description, date) VALUES (?, ?, ?, ?, ?, ?)";
-    const values = [user_id, parsedAmount, type, category, description || null, date];
-
-    db.query(query, values, (err, result) => {
-      if (err) {
-        console.error("Create transaction SQL error:", err);
-        return res.status(500).json({ 
-          message: "Database error",
-          error: err.message 
-        });
-      }
-
-      console.log("Transaction created successfully:", result.insertId);
-      res.status(201).json({ 
-        message: "Transaction created successfully",
-        id: result.insertId 
-      });
-    });
-  } catch (error) {
-    console.error("Create transaction error:", error);
-    res.status(500).json({ message: "Server error" });
-  }
-});
-
-// UPDATE transaction
-app.put("/transactions/:id", (req, res) => {
-  try {
-    const { amount, type, category, description, date } = req.body;
-    const transactionId = req.params.id;
-
-    console.log("Updating transaction:", transactionId, req.body);
-
-    db.query(
-      "UPDATE transactions SET amount=?, type=?, category=?, description=?, date=? WHERE id=?",
-      [amount, type, category, description, date, transactionId],
-      (err, result) => {
-        if (err) {
-          console.error("Update transaction error:", err);
-          return res.status(500).json({ message: "Error updating transaction" });
-        }
-
-        if (result.affectedRows === 0) {
-          return res.status(404).json({ message: "Transaction not found" });
-        }
-
-        console.log("Transaction updated successfully");
-        res.json({ message: "Transaction updated successfully" });
-      }
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedAnswer = await bcrypt.hash(
+      security_answer.toLowerCase(),
+      10
     );
-  } catch (error) {
-    console.error("Update transaction error:", error);
-    res.status(500).json({ message: "Server error" });
-  }
-});
 
-// DELETE transaction
-app.delete("/transactions/:id", (req, res) => {
-  try {
-    const transactionId = req.params.id;
-    console.log("Deleting transaction:", transactionId);
-
-    db.query(
-      "DELETE FROM transactions WHERE id=?",
-      [transactionId],
-      (err, result) => {
-        if (err) {
-          console.error("Delete transaction error:", err);
-          return res.status(500).json({ message: "Error deleting transaction" });
-        }
-
-        if (result.affectedRows === 0) {
-          return res.status(404).json({ message: "Transaction not found" });
-        }
-
-        console.log("Transaction deleted successfully");
-        res.json({ message: "Transaction deleted successfully" });
-      }
+    await db.query(
+      "INSERT INTO users (full_name,email,password,security_question,security_answer) VALUES (?,?,?,?,?)",
+      [
+        full_name,
+        email,
+        hashedPassword,
+        security_question,
+        hashedAnswer,
+      ]
     );
-  } catch (error) {
-    console.error("Delete transaction error:", error);
+
+    res.json({ message: "User registered successfully" });
+  } catch (err) {
+    console.error(err);
     res.status(500).json({ message: "Server error" });
   }
 });
 
-// SUMMARY
-app.get("/summary/:userId", (req, res) => {
+/* LOGIN */
+app.post("/api/auth/login", async (req, res) => {
   try {
-    const userId = req.params.userId;
-    console.log("Fetching summary for user:", userId);
+    const { email, password } = req.body;
 
-    const sql = `
-      SELECT 
-        COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE 0 END), 0) as totalIncome,
-        COALESCE(SUM(CASE WHEN type='expense' THEN amount ELSE 0 END), 0) as totalExpense
-      FROM transactions WHERE user_id=?
-    `;
+    const [rows] = await db.query(
+      "SELECT * FROM users WHERE email=?",
+      [email]
+    );
 
-    db.query(sql, [userId], (err, result) => {
-      if (err) {
-        console.error("Summary query error:", err);
-        return res.status(500).json({ message: "Error fetching summary" });
-      }
+    if (!rows.length) {
+      return res.status(400).json({ message: "User not found" });
+    }
 
-      const income = parseFloat(result[0].totalIncome) || 0;
-      const expense = parseFloat(result[0].totalExpense) || 0;
+    const user = rows[0];
 
-      db.query(
-        "SELECT category, COALESCE(SUM(amount), 0) as total FROM transactions WHERE user_id=? GROUP BY category",
-        [userId],
-        (err2, categoryResult) => {
-          if (err2) {
-            console.error("Category summary error:", err2);
-            return res.status(500).json({ message: "Error fetching category summary" });
-          }
+    const match = await bcrypt.compare(password, user.password);
 
-          res.json({
-            totalIncome: income,
-            totalExpense: expense,
-            balance: income - expense,
-            categoryTotals: categoryResult
-          });
-        }
-      );
-    });
-  } catch (error) {
-    console.error("Summary error:", error);
+    if (!match) {
+      return res.status(400).json({ message: "Wrong password" });
+    }
+
+    const token = jwt.sign(
+      { id: user.id },
+      process.env.JWT_SECRET,
+      { expiresIn: "1d" }
+    );
+
+    res.json({ token });
+  } catch (err) {
     res.status(500).json({ message: "Server error" });
   }
 });
 
-// Start server
-const PORT = 5000;
+/* FORGOT PASSWORD */
+app.post("/api/auth/forgot-password", async (req, res) => {
+  try {
+    const { email, security_answer, new_password } = req.body;
+
+    const [rows] = await db.query(
+      "SELECT * FROM users WHERE email=?",
+      [email]
+    );
+
+    if (!rows.length) {
+      return res.status(400).json({ message: "User not found" });
+    }
+
+    const user = rows[0];
+
+    const match = await bcrypt.compare(
+      security_answer.toLowerCase(),
+      user.security_answer
+    );
+
+    if (!match) {
+      return res.status(400).json({ message: "Wrong security answer" });
+    }
+
+    const hashedPassword = await bcrypt.hash(new_password, 10);
+
+    await db.query(
+      "UPDATE users SET password=? WHERE email=?",
+      [hashedPassword, email]
+    );
+
+    res.json({ message: "Password reset successful" });
+  } catch (err) {
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+/* =====================================================
+                    TRANSACTIONS
+===================================================== */
+
+/* CREATE */
+app.post("/api/transactions", authMiddleware, async (req, res) => {
+  const { amount, type, category, description, date } = req.body;
+
+  await db.query(
+    "INSERT INTO transactions (user_id,amount,type,category,description,date) VALUES (?,?,?,?,?,?)",
+    [req.user.id, amount, type, category, description, date]
+  );
+
+  res.json({ message: "Transaction created" });
+});
+
+/* GET ALL */
+app.get("/api/transactions", authMiddleware, async (req, res) => {
+  const [rows] = await db.query(
+    "SELECT * FROM transactions WHERE user_id=? ORDER BY date DESC",
+    [req.user.id]
+  );
+
+  res.json(rows);
+});
+
+/* UPDATE */
+app.put("/api/transactions/:id", authMiddleware, async (req, res) => {
+  const { amount, type, category, description, date } = req.body;
+
+  await db.query(
+    "UPDATE transactions SET amount=?,type=?,category=?,description=?,date=? WHERE id=? AND user_id=?",
+    [
+      amount,
+      type,
+      category,
+      description,
+      date,
+      req.params.id,
+      req.user.id,
+    ]
+  );
+
+  res.json({ message: "Updated successfully" });
+});
+
+/* DELETE */
+app.delete("/api/transactions/:id", authMiddleware, async (req, res) => {
+  await db.query(
+    "DELETE FROM transactions WHERE id=? AND user_id=?",
+    [req.params.id, req.user.id]
+  );
+
+  res.json({ message: "Deleted successfully" });
+});
+
+/* =====================================================
+                        PROFILE
+===================================================== */
+
+/* GET PROFILE */
+app.get("/api/profile", authMiddleware, async (req, res) => {
+  const [rows] = await db.query(
+    "SELECT id,full_name,email,profile_picture FROM users WHERE id=?",
+    [req.user.id]
+  );
+
+  res.json(rows[0]);
+});
+
+/* CHANGE PASSWORD */
+app.post("/api/profile/change-password", authMiddleware, async (req, res) => {
+  const { old_password, new_password } = req.body;
+
+  const [rows] = await db.query(
+    "SELECT * FROM users WHERE id=?",
+    [req.user.id]
+  );
+
+  const user = rows[0];
+
+  const match = await bcrypt.compare(old_password, user.password);
+
+  if (!match) {
+    return res.status(400).json({ message: "Old password incorrect" });
+  }
+
+  const hashed = await bcrypt.hash(new_password, 10);
+
+  await db.query(
+    "UPDATE users SET password=? WHERE id=?",
+    [hashed, req.user.id]
+  );
+
+  res.json({ message: "Password changed successfully" });
+});
+
+/* UPLOAD PROFILE PICTURE */
+app.post(
+  "/api/profile/picture",
+  authMiddleware,
+  upload.single("picture"),
+  async (req, res) => {
+    await db.query(
+      "UPDATE users SET profile_picture=? WHERE id=?",
+      [req.file.filename, req.user.id]
+    );
+
+    res.json({ message: "Profile picture updated" });
+  }
+);
+
+/* ================= START SERVER ================= */
+
+const PORT = process.env.PORT || 5000;
+
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });

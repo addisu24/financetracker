@@ -1,525 +1,845 @@
-// components/Register.js
-import React, { useState } from "react";
+import { useState, useCallback } from "react";
 import {
   Container,
+  Paper,
+  Typography,
   TextField,
   Button,
-  Typography,
-  Box,
+  MenuItem,
   Alert,
-  Paper,
+  Box,
+  Link,
   InputAdornment,
   IconButton,
-  Avatar,
-  Divider,
-  CircularProgress,
-  createTheme,
-  ThemeProvider
+  Stepper,
+  Step,
+  StepLabel,
+  Card,
+  CardContent,
+  Fade,
+  Grow,
+  Zoom,
 } from "@mui/material";
 import {
   Person,
+  Email,
   Lock,
+  LockOpen,
+  QuestionAnswer,
   Visibility,
   VisibilityOff,
-  AccountCircle,
-  ArrowBack
+  ArrowForward,
+  CheckCircle,
+  Security,
 } from "@mui/icons-material";
-import { styled } from "@mui/material/styles";
+import { useNavigate } from "react-router-dom";
 import API from "../api";
+import Particles from "react-tsparticles";
+import { loadSlim } from "tsparticles-slim";
 
-// Ethio telecom theme colors
-const ethioTelecomTheme = {
-  primary: {
-    main: '#1B5E20', // Dark green
-    light: '#4CAF50', // Light green
-    dark: '#0A3B0A', // Darker green
-    contrastText: '#FFFFFF'
-  },
-  secondary: {
-    main: '#FFC107', // Amber/Gold
-    light: '#FFD54F', // Light amber
-    dark: '#FFA000', // Dark amber
-    contrastText: '#000000'
-  },
-  background: {
-    default: '#F5F5F5',
-    paper: '#FFFFFF',
-    gradient: 'linear-gradient(135deg, #1B5E20 0%, #FFC107 50%, #1B5E20 100%)'
-  }
-};
-
-// Create custom theme
-const ethioTheme = createTheme({
-  palette: {
-    primary: ethioTelecomTheme.primary,
-    secondary: ethioTelecomTheme.secondary,
-    background: ethioTelecomTheme.background
-  },
-  components: {
-    MuiButton: {
-      styleOverrides: {
-        containedPrimary: {
-          background: 'linear-gradient(45deg, #1B5E20 30%, #4CAF50 90%)',
-          '&:hover': {
-            background: 'linear-gradient(45deg, #4CAF50 30%, #1B5E20 90%)',
-          }
-        },
-        outlinedPrimary: {
-          borderColor: '#1B5E20',
-          color: '#1B5E20',
-          '&:hover': {
-            borderColor: '#FFC107',
-            backgroundColor: 'rgba(27, 94, 32, 0.04)',
-          }
-        }
-      }
-    },
-    MuiTextField: {
-      styleOverrides: {
-        root: {
-          '& .MuiOutlinedInput-root': {
-            '& fieldset': {
-              borderColor: '#1B5E20',
-            },
-            '&:hover fieldset': {
-              borderColor: '#FFC107',
-            },
-            '&.Mui-focused fieldset': {
-              borderColor: '#1B5E20',
-              borderWidth: 2,
-            },
-          },
-          '& .MuiInputLabel-root': {
-            color: '#1B5E20',
-            '&.Mui-focused': {
-              color: '#1B5E20',
-            },
-          },
-        },
-      },
-    },
-    MuiDivider: {
-      styleOverrides: {
-        root: {
-          borderColor: '#FFC107',
-        },
-      },
-    },
-  },
-});
-
-// Styled components with Ethio telecom styling
-const StyledPaper = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(5),
-  borderRadius: theme.spacing(3),
-  background: 'rgba(255, 255, 255, 0.95)',
-  backdropFilter: 'blur(10px)',
-  boxShadow: '0 8px 32px rgba(27, 94, 32, 0.2)',
-  border: '2px solid #FFC107', // Gold border
-  transition: 'transform 0.3s ease-in-out',
-  '&:hover': {
-    transform: 'translateY(-4px)',
-    boxShadow: '0 12px 40px rgba(255, 193, 7, 0.3)',
-  },
-  [theme.breakpoints.down('sm')]: {
-    padding: theme.spacing(3),
-  }
-}));
-
-const StyledTextField = styled(TextField)(({ theme }) => ({
-  '& .MuiOutlinedInput-root': {
-    borderRadius: theme.spacing(1),
-    transition: 'all 0.2s',
-    '& fieldset': {
-      borderColor: '#1B5E20',
-    },
-    '&:hover fieldset': {
-      borderColor: '#FFC107',
-    },
-    '&.Mui-focused fieldset': {
-      borderColor: '#1B5E20',
-      borderWidth: 2,
-    },
-  },
-  '& .MuiInputLabel-root': {
-    color: '#1B5E20',
-    '&.Mui-focused': {
-      color: '#1B5E20',
-    },
-  },
-}));
-
-const GradientButton = styled(Button)(({ theme }) => ({
-  borderRadius: theme.spacing(1),
-  fontSize: '1.1rem',
-  fontWeight: 'bold',
-  textTransform: 'none',
-  padding: theme.spacing(1.5),
-  background: 'linear-gradient(45deg, #1B5E20 30%, #4CAF50 90%)',
-  color: 'white',
-  boxShadow: '0 4px 15px rgba(27, 94, 32, 0.3)',
-  transition: 'all 0.3s',
-  border: '1px solid #FFC107',
-  '&:hover': {
-    background: 'linear-gradient(45deg, #4CAF50 30%, #1B5E20 90%)',
-    boxShadow: '0 6px 20px rgba(255, 193, 7, 0.4)',
-    transform: 'translateY(-2px)',
-  },
-  '&:disabled': {
-    background: 'linear-gradient(45deg, #ccc 30%, #999 90%)',
-    border: 'none',
-  },
-}));
-
-const OutlineButton = styled(Button)(({ theme }) => ({
-  borderRadius: theme.spacing(1),
-  textTransform: 'none',
-  fontSize: '1rem',
-  padding: theme.spacing(1.5),
-  borderColor: '#FFC107',
-  color: '#FFC107',
-  borderWidth: 2,
-  transition: 'all 0.3s',
-  '&:hover': {
-    borderColor: '#1B5E20',
-    color: '#1B5E20',
-    borderWidth: 2,
-    backgroundColor: 'rgba(27, 94, 32, 0.04)',
-    transform: 'translateY(-2px)',
-    boxShadow: '0 4px 15px rgba(27, 94, 32, 0.2)',
-  },
-}));
-
-const AnimatedBox = styled(Box)({
-  animation: 'fadeIn 0.5s ease-out',
-  '@keyframes fadeIn': {
-    '0%': {
-      opacity: 0,
-      transform: 'translateY(20px)',
-    },
-    '100%': {
-      opacity: 1,
-      transform: 'translateY(0)',
-    },
-  },
-});
-
-// Pattern overlay component
-const EthioPattern = styled(Box)({
-  position: 'relative',
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    background: 'radial-gradient(circle at 20% 20%, rgba(255, 193, 7, 0.15) 0%, transparent 40%)',
-    pointerEvents: 'none',
-    animation: 'pulse 8s ease-in-out infinite',
-  },
-  '&::after': {
-    content: '""',
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    background: 'radial-gradient(circle at 80% 80%, rgba(27, 94, 32, 0.15) 0%, transparent 40%)',
-    pointerEvents: 'none',
-    animation: 'pulse 8s ease-in-out infinite reverse',
-  },
-  '@keyframes pulse': {
-    '0%, 100%': {
-      opacity: 0.5,
-    },
-    '50%': {
-      opacity: 1,
-    },
-  },
-});
-
-function Register({ setUser, setShowLogin }) {
-  const [form, setForm] = useState({
-    username: "",
-    password: "",
-    confirmPassword: ""
-  });
-  const [error, setError] = useState("");
+function Register() {
+  const navigate = useNavigate();
+  const [activeStep, setActiveStep] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordStrength, setPasswordStrength] = useState(0);
+
+  const securityQuestions = [
+    "What is your mother's maiden name?",
+    "What was your first school name?",
+    "What is your favorite food?",
+    "What city were you born in?",
+    "What was your childhood nickname?",
+    "What is the name of your first pet?",
+    "What is your favorite book?",
+  ];
+
+  const [formData, setFormData] = useState({
+    full_name: "",
+    email: "",
+    password: "",
+    confirm_password: "",
+    security_question: "",
+    security_answer: "",
+  });
+
+  const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [touched, setTouched] = useState({});
+
+  const steps = ['Personal', 'Security', 'Review'];
+
+  // Initialize particles
+  const particlesInit = useCallback(async (engine) => {
+    await loadSlim(engine);
+  }, []);
+
+  const particlesLoaded = useCallback(async (container) => {
+    console.log("Particles loaded", container);
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
+    
+    if (name === 'password') {
+      calculatePasswordStrength(value);
+    }
+    
+    // Clear error for this field when user starts typing
+    if (errors[name]) {
+      setErrors({ ...errors, [name]: "" });
+    }
+  };
+
+  const handleBlur = (field) => {
+    setTouched({ ...touched, [field]: true });
+    validateField(field);
+  };
+
+  const calculatePasswordStrength = (password) => {
+    let strength = 0;
+    if (password.length >= 8) strength++;
+    if (/[A-Z]/.test(password)) strength++;
+    if (/[0-9]/.test(password)) strength++;
+    if (/[^A-Za-z0-9]/.test(password)) strength++;
+    setPasswordStrength(strength);
+  };
+
+  const getPasswordStrengthColor = () => {
+    const colors = ['#f44336', '#ff9800', '#4caf50', '#2E7D32'];
+    return colors[passwordStrength] || '#f44336';
+  };
+
+  const getPasswordStrengthText = () => {
+    const texts = ['Weak', 'Fair', 'Good', 'Strong'];
+    return texts[passwordStrength - 1] || 'Too weak';
+  };
+
+  const validateField = (field) => {
+    const newErrors = { ...errors };
+    
+    switch(field) {
+      case 'email':
+        if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) {
+          newErrors.email = "Invalid email format";
+        }
+        break;
+      case 'password':
+        if (formData.password && formData.password.length < 8) {
+          newErrors.password = "Password must be at least 8 characters";
+        }
+        break;
+      case 'confirm_password':
+        if (formData.confirm_password && formData.confirm_password !== formData.password) {
+          newErrors.confirm_password = "Passwords do not match";
+        }
+        break;
+      default:
+        break;
+    }
+    
+    setErrors(newErrors);
+  };
+
+  const validateStep = (step) => {
+    const newErrors = {};
+    
+    if (step === 0) {
+      if (!formData.full_name) newErrors.full_name = "Full name is required";
+      if (!formData.email) newErrors.email = "Email is required";
+      else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = "Invalid email format";
+      if (!formData.password) newErrors.password = "Password is required";
+      else if (formData.password.length < 8) newErrors.password = "Password must be at least 8 characters";
+      if (!formData.confirm_password) newErrors.confirm_password = "Please confirm your password";
+      else if (formData.confirm_password !== formData.password) {
+        newErrors.confirm_password = "Passwords do not match";
+      }
+    } else if (step === 1) {
+      if (!formData.security_question) newErrors.security_question = "Please select a security question";
+      if (!formData.security_answer) newErrors.security_answer = "Security answer is required";
+    }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleNext = () => {
+    if (validateStep(activeStep)) {
+      setActiveStep((prev) => prev + 1);
+    }
+  };
+
+  const handleBack = () => {
+    setActiveStep((prev) => prev - 1);
+  };
 
   const handleRegister = async () => {
-    // Validate form
-    if (!form.username.trim() || !form.password.trim() || !form.confirmPassword.trim()) {
-      setError("Please fill in all fields");
-      return;
-    }
+    if (!validateStep(1)) return;
 
-    if (form.username.length < 3) {
-      setError("Username must be at least 3 characters long");
-      return;
-    }
-
-    if (form.password.length < 6) {
-      setError("Password must be at least 6 characters long");
-      return;
-    }
-
-    if (form.password !== form.confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-
+    setApiError("");
     setIsLoading(true);
-    setError("");
 
     try {
-      console.log("Register - Attempting registration for username:", form.username);
+      const { confirm_password, ...dataToSend } = formData;
+
+      await API.post("/auth/register", dataToSend);
       
-      const response = await API.post("/register", {
-        username: form.username.trim(),
-        password: form.password
-      });
-
-      console.log("Register - Response:", response.data);
-
-      if (response.data && response.data.success && response.data.user) {
-        const userData = {
-          id: response.data.user.id,
-          username: response.data.user.username
-        };
-        
-        localStorage.setItem("user", JSON.stringify(userData));
-        setUser(userData);
-        console.log("Register - Success! User set:", userData);
-      } else {
-        setError(response.data?.message || "Registration failed");
-      }
+      // Show success message before redirect
+      setTimeout(() => {
+        navigate("/", { state: { registrationSuccess: true } });
+      }, 1500);
+      
     } catch (err) {
-      console.error("Register - Error:", err);
-      
-      let errorMessage = "Registration failed";
-      if (err.response) {
-        errorMessage = err.response.data?.message || `Error: ${err.response.status}`;
-      } else if (err.request) {
-        errorMessage = "Cannot connect to server. Please check if backend is running.";
-      } else {
-        errorMessage = err.message;
-      }
-      
-      setError(errorMessage);
-    } finally {
+      setApiError(err.response?.data?.message || "Registration failed. Please try again.");
       setIsLoading(false);
     }
   };
 
-  return (
-    <ThemeProvider theme={ethioTheme}>
-      <EthioPattern>
-        <Box
-          sx={{
-            minHeight: '100vh',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'linear-gradient(135deg, #1B5E20 0%, #FFC107 50%, #1B5E20 100%)',
-            position: 'relative',
-            overflow: 'hidden',
-            '&::before': {
-              content: '""',
-              position: 'absolute',
-              width: '200%',
-              height: '200%',
-              background: 'radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 50%)',
-              animation: 'rotate 20s linear infinite',
-            },
-            '@keyframes rotate': {
-              '0%': { transform: 'rotate(0deg)' },
-              '100%': { transform: 'rotate(360deg)' },
-            },
-          }}
-        >
-          <Container maxWidth="sm" sx={{ position: 'relative', zIndex: 1 }}>
-            <AnimatedBox>
-              <StyledPaper elevation={2}>
-                {/* Header with Ethio telecom colors */}
-                <Box display="flex" flexDirection="column" alignItems="center" mb={4}>
-                  <Avatar
-                    sx={{
-                      width: 80,
-                      height: 80,
-                      background: 'linear-gradient(135deg, #1B5E20 0%, #FFC107 100%)',
-                      mb: 2,
-                      border: '2px solid #FFFFFF',
-                      boxShadow: '0 4px 15px rgba(27, 94, 32, 0.3)',
-                    }}
-                  >
-                    <AccountCircle sx={{ fontSize: 50, color: '#FFFFFF' }} />
-                  </Avatar>
-                  <Typography 
-                    variant="h4" 
-                    fontWeight="bold"
-                    sx={{
-                      background: 'linear-gradient(135deg, #1B5E20 0%, #FFC107 100%)',
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
-                    }}
-                  >
-                    Create Account
-                  </Typography>
-                  <Typography 
-                    variant="body2" 
-                    sx={{ 
-                      color: '#1B5E20',
-                      fontWeight: 500,
-                      mt: 1 
-                    }}
-                  >
-                    Sign up to get started
-                  </Typography>
-                </Box>
+  const renderStepContent = (step) => {
+    switch(step) {
+      case 0:
+        return (
+          <Fade in={true} timeout={500}>
+            <Box>
+              <TextField
+                fullWidth
+                label="Full Name"
+                name="full_name"
+                size="small"
+                margin="dense"
+                value={formData.full_name}
+                onChange={handleChange}
+                onBlur={() => handleBlur('full_name')}
+                error={touched.full_name && !!errors.full_name}
+                helperText={touched.full_name && errors.full_name}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Person sx={{ color: '#2E7D32', fontSize: 20 }} />
+                    </InputAdornment>
+                  ),
+                }}
+                variant="outlined"
+                sx={{ 
+                  mb: 1.5,
+                  '& .MuiOutlinedInput-root': {
+                    backgroundColor: 'white',
+                    '&:hover fieldset': {
+                      borderColor: '#FDD835',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#2E7D32',
+                    },
+                  },
+                  '& .MuiInputLabel-root': {
+                    fontSize: '0.875rem',
+                  },
+                }}
+              />
 
-                {/* Error Alert - Styled with Ethio telecom colors */}
-                {error && (
-                  <Alert 
-                    severity="error" 
-                    sx={{ 
-                      mb: 3, 
-                      borderRadius: 2,
-                      borderLeft: '4px solid #FFC107',
-                      animation: 'slideIn 0.3s ease-out',
-                      '@keyframes slideIn': {
-                        from: { opacity: 0, transform: 'translateY(-10px)' },
-                        to: { opacity: 1, transform: 'translateY(0)' },
-                      }
-                    }}
-                  >
-                    {error}
-                  </Alert>
-                )}
+              <TextField
+                fullWidth
+                label="Email"
+                name="email"
+                type="email"
+                size="small"
+                margin="dense"
+                value={formData.email}
+                onChange={handleChange}
+                onBlur={() => handleBlur('email')}
+                error={touched.email && !!errors.email}
+                helperText={touched.email && errors.email}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Email sx={{ color: '#2E7D32', fontSize: 20 }} />
+                    </InputAdornment>
+                  ),
+                }}
+                variant="outlined"
+                sx={{ 
+                  mb: 1.5,
+                  '& .MuiOutlinedInput-root': {
+                    backgroundColor: 'white',
+                    '&:hover fieldset': {
+                      borderColor: '#FDD835',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#2E7D32',
+                    },
+                  },
+                  '& .MuiInputLabel-root': {
+                    fontSize: '0.875rem',
+                  },
+                }}
+              />
 
-                {/* Form */}
-                <Box component="form" noValidate>
-                  {/* Username Field */}
-                  <StyledTextField
-                    label="Username"
-                    fullWidth
-                    margin="normal"
-                    value={form.username}
-                    onChange={(e) => setForm({ ...form, username: e.target.value })}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Person sx={{ color: '#1B5E20' }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                    disabled={isLoading}
-                  />
+              <TextField
+                fullWidth
+                label="Password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                size="small"
+                margin="dense"
+                value={formData.password}
+                onChange={handleChange}
+                onBlur={() => handleBlur('password')}
+                error={touched.password && !!errors.password}
+                helperText={touched.password && errors.password}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Lock sx={{ color: '#2E7D32', fontSize: 20 }} />
+                    </InputAdornment>
+                  ),
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton onClick={() => setShowPassword(!showPassword)} edge="end" size="small">
+                        {showPassword ? <VisibilityOff sx={{ color: '#2E7D32', fontSize: 20 }} /> : <Visibility sx={{ color: '#2E7D32', fontSize: 20 }} />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+                variant="outlined"
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    backgroundColor: 'white',
+                    '&:hover fieldset': {
+                      borderColor: '#FDD835',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#2E7D32',
+                    },
+                  },
+                  '& .MuiInputLabel-root': {
+                    fontSize: '0.875rem',
+                  },
+                }}
+              />
 
-                  {/* Password Field */}
-                  <StyledTextField
-                    label="Password"
-                    type={showPassword ? 'text' : 'password'}
-                    fullWidth
-                    margin="normal"
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Lock sx={{ color: '#1B5E20' }} />
-                        </InputAdornment>
-                      ),
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton 
-                            onClick={() => setShowPassword(!showPassword)} 
-                            edge="end"
-                            sx={{ color: '#1B5E20' }}
-                          >
-                            {showPassword ? <VisibilityOff /> : <Visibility />}
-                          </IconButton>
-                        </InputAdornment>
-                      ),
-                    }}
-                    disabled={isLoading}
-                  />
-
-                  {/* Confirm Password Field */}
-                  <StyledTextField
-                    label="Confirm Password"
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    fullWidth
-                    margin="normal"
-                    value={form.confirmPassword}
-                    onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Lock sx={{ color: '#1B5E20' }} />
-                        </InputAdornment>
-                      ),
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton 
-                            onClick={() => setShowConfirmPassword(!showConfirmPassword)} 
-                            edge="end"
-                            sx={{ color: '#1B5E20' }}
-                          >
-                            {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
-                          </IconButton>
-                        </InputAdornment>
-                      ),
-                    }}
-                    disabled={isLoading}
-                  />
-
-                  {/* Password Requirements Hint */}
-                  <Box sx={{ mt: 1, mb: 2 }}>
-                    <Typography variant="caption" sx={{ color: '#666' }}>
-                      Password must be at least 6 characters long
+              {formData.password && (
+                <Box sx={{ mt: 0.5, mb: 1.5 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ flex: 1, height: 4, bgcolor: '#E0E0E0', borderRadius: 2 }}>
+                      <Box
+                        sx={{
+                          width: `${(passwordStrength / 4) * 100}%`,
+                          height: '100%',
+                          bgcolor: getPasswordStrengthColor(),
+                          borderRadius: 2,
+                          transition: 'width 0.3s ease',
+                        }}
+                      />
+                    </Box>
+                    <Typography variant="caption" sx={{ color: getPasswordStrengthColor(), fontWeight: 600, fontSize: '0.7rem' }}>
+                      {getPasswordStrengthText()}
                     </Typography>
                   </Box>
-
-                  {/* Register Button */}
-                  <GradientButton
-                    variant="contained"
-                    fullWidth
-                    onClick={handleRegister}
-                    disabled={isLoading}
-                    sx={{ mt: 2 }}
-                    startIcon={isLoading ? <CircularProgress size={20} sx={{ color: '#FFFFFF' }} /> : null}
-                  >
-                    {isLoading ? 'Creating Account...' : 'Register'}
-                  </GradientButton>
-
-                  {/* Divider */}
-                  <Divider sx={{ my: 3 }}>
-                    <Typography variant="body2" sx={{ color: '#1B5E20', px: 2, fontWeight: 500 }}>
-                      Already have an account?
-                    </Typography>
-                  </Divider>
-
-                  {/* Back to Login Button */}
-                  <OutlineButton
-                    fullWidth
-                    variant="outlined"
-                    onClick={() => setShowLogin(true)}
-                    disabled={isLoading}
-                    startIcon={<ArrowBack sx={{ color: 'inherit' }} />}
-                  >
-                    Back to Login
-                  </OutlineButton>
                 </Box>
-              </StyledPaper>
-            </AnimatedBox>
-          </Container>
-        </Box>
-      </EthioPattern>
-    </ThemeProvider>
+              )}
+
+              <TextField
+                fullWidth
+                label="Confirm Password"
+                name="confirm_password"
+                type={showConfirmPassword ? "text" : "password"}
+                size="small"
+                margin="dense"
+                value={formData.confirm_password}
+                onChange={handleChange}
+                onBlur={() => handleBlur('confirm_password')}
+                error={touched.confirm_password && !!errors.confirm_password}
+                helperText={touched.confirm_password && errors.confirm_password}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <LockOpen sx={{ color: '#2E7D32', fontSize: 20 }} />
+                    </InputAdornment>
+                  ),
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton onClick={() => setShowConfirmPassword(!showConfirmPassword)} edge="end" size="small">
+                        {showConfirmPassword ? <VisibilityOff sx={{ color: '#2E7D32', fontSize: 20 }} /> : <Visibility sx={{ color: '#2E7D32', fontSize: 20 }} />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+                variant="outlined"
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    backgroundColor: 'white',
+                    '&:hover fieldset': {
+                      borderColor: '#FDD835',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#2E7D32',
+                    },
+                  },
+                  '& .MuiInputLabel-root': {
+                    fontSize: '0.875rem',
+                  },
+                }}
+              />
+            </Box>
+          </Fade>
+        );
+
+      case 1:
+        return (
+          <Fade in={true} timeout={500}>
+            <Box>
+              <TextField
+                select
+                fullWidth
+                label="Security Question"
+                name="security_question"
+                size="small"
+                margin="dense"
+                value={formData.security_question}
+                onChange={handleChange}
+                onBlur={() => handleBlur('security_question')}
+                error={touched.security_question && !!errors.security_question}
+                helperText={touched.security_question && errors.security_question}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <QuestionAnswer sx={{ color: '#2E7D32', fontSize: 20 }} />
+                    </InputAdornment>
+                  ),
+                }}
+                variant="outlined"
+                sx={{ 
+                  mb: 1.5,
+                  '& .MuiOutlinedInput-root': {
+                    backgroundColor: 'white',
+                    '&:hover fieldset': {
+                      borderColor: '#FDD835',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#2E7D32',
+                    },
+                  },
+                  '& .MuiInputLabel-root': {
+                    fontSize: '0.875rem',
+                  },
+                }}
+              >
+                <MenuItem value="">
+                  <em>Select a security question</em>
+                </MenuItem>
+                {securityQuestions.map((question, index) => (
+                  <MenuItem key={index} value={question}>
+                    {question}
+                  </MenuItem>
+                ))}
+              </TextField>
+
+              <TextField
+                fullWidth
+                label="Your Answer"
+                name="security_answer"
+                size="small"
+                margin="dense"
+                value={formData.security_answer}
+                onChange={handleChange}
+                onBlur={() => handleBlur('security_answer')}
+                error={touched.security_answer && !!errors.security_answer}
+                helperText={touched.security_answer && errors.security_answer}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Security sx={{ color: '#2E7D32', fontSize: 20 }} />
+                    </InputAdornment>
+                  ),
+                }}
+                variant="outlined"
+                placeholder="Enter your answer"
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    backgroundColor: 'white',
+                    '&:hover fieldset': {
+                      borderColor: '#FDD835',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#2E7D32',
+                    },
+                  },
+                  '& .MuiInputLabel-root': {
+                    fontSize: '0.875rem',
+                  },
+                }}
+              />
+            </Box>
+          </Fade>
+        );
+
+      case 2:
+        return (
+          <Zoom in={true}>
+            <Card sx={{ 
+              bgcolor: 'white', 
+              color: '#2E7D32', 
+              mt: 1,
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+              border: '1px solid #FDD835',
+            }}>
+              <CardContent sx={{ textAlign: 'center', py: 2, px: 2 }}>
+                <CheckCircle sx={{ fontSize: 40, mb: 1, color: '#2E7D32' }} />
+                <Typography variant="h6" gutterBottom sx={{ color: '#2E7D32', fontWeight: 600, fontSize: '1.1rem' }}>
+                  Ready to join!
+                </Typography>
+                <Typography variant="caption" sx={{ mb: 2, color: '#666', display: 'block', fontSize: '0.7rem' }}>
+                  Review your information
+                </Typography>
+                
+                <Box sx={{ 
+                  textAlign: 'left', 
+                  bgcolor: '#f5f5f5', 
+                  p: 1.5, 
+                  borderRadius: 1.5,
+                  border: '1px solid #2E7D32',
+                }}>
+                  <Typography variant="caption" gutterBottom sx={{ color: '#2E7D32', display: 'flex', alignItems: 'center', gap: 0.5, fontSize: '0.7rem' }}>
+                    <Person sx={{ fontSize: 14, color: '#FDD835' }} />
+                    {formData.full_name || 'Not provided'}
+                  </Typography>
+                  <Typography variant="caption" gutterBottom sx={{ color: '#2E7D32', display: 'flex', alignItems: 'center', gap: 0.5, fontSize: '0.7rem' }}>
+                    <Email sx={{ fontSize: 14, color: '#FDD835' }} />
+                    {formData.email || 'Not provided'}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: '#2E7D32', display: 'flex', alignItems: 'center', gap: 0.5, fontSize: '0.7rem' }}>
+                    <QuestionAnswer sx={{ fontSize: 14, color: '#FDD835' }} />
+                    {formData.security_question ? 'Question selected' : 'Not selected'}
+                  </Typography>
+                </Box>
+              </CardContent>
+            </Card>
+          </Zoom>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <Box sx={{
+      minHeight: '100vh',
+      position: 'relative',
+      bgcolor: '#1B5E20',
+      overflow: 'hidden',
+    }}>
+      {/* TS Particles Background */}
+      <Particles
+        id="tsparticles"
+        init={particlesInit}
+        loaded={particlesLoaded}
+        options={{
+          background: {
+            color: {
+              value: "transparent",
+            },
+          },
+          fpsLimit: 60,
+          interactivity: {
+            events: {
+              onClick: {
+                enable: true,
+                mode: "push",
+              },
+              onHover: {
+                enable: true,
+                mode: "repulse",
+                parallax: {
+                  enable: true,
+                  force: 60,
+                  smooth: 10
+                }
+              },
+              resize: true,
+            },
+            modes: {
+              push: {
+                quantity: 4,
+              },
+              repulse: {
+                distance: 150,
+                duration: 0.4,
+              },
+            },
+          },
+          particles: {
+            color: {
+              value: ["#FDD835", "#FFFFFF", "#FFD700", "#FFC107"],
+            },
+            links: {
+              color: "#FDD835",
+              distance: 150,
+              enable: true,
+              opacity: 0.3,
+              width: 1,
+              triangles: {
+                enable: true,
+                opacity: 0.1
+              }
+            },
+            move: {
+              direction: "none",
+              enable: true,
+              outModes: {
+                default: "bounce",
+              },
+              random: true,
+              speed: 2,
+              straight: false,
+              attract: {
+                enable: true,
+                rotateX: 600,
+                rotateY: 1200
+              }
+            },
+            number: {
+              density: {
+                enable: true,
+                area: 800,
+              },
+              value: 80,
+              limit: 100
+            },
+            opacity: {
+              value: 0.5,
+              random: true,
+              animation: {
+                enable: true,
+                speed: 1,
+                minimumValue: 0.1,
+                sync: false
+              }
+            },
+            shape: {
+              type: ["circle", "triangle", "polygon"],
+              options: {
+                polygon: {
+                  sides: 6
+                }
+              }
+            },
+            size: {
+              value: { min: 2, max: 6 },
+              random: true,
+              animation: {
+                enable: true,
+                speed: 2,
+                minimumValue: 0.1,
+                sync: false
+              }
+            },
+          },
+          detectRetina: true,
+          emitters: {
+            direction: "none",
+            rate: {
+              quantity: 5,
+              delay: 0.5
+            },
+            size: {
+              width: 100,
+              height: 100
+            },
+            position: {
+              x: 50,
+              y: 50
+            }
+          }
+        }}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 1,
+        }}
+      />
+      
+      {/* Content with higher z-index */}
+      <Container 
+        maxWidth="xs" 
+        sx={{ 
+          position: 'relative', 
+          zIndex: 2,
+          py: 3,
+        }}
+      >
+        <Grow in={true} timeout={800}>
+          <Paper 
+            elevation={6} 
+            sx={{ 
+              p: 3, 
+              borderRadius: 3,
+              backgroundColor: 'rgba(255, 255, 255, 0.95)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid #FDD835',
+              position: 'relative',
+              overflow: 'hidden',
+              '&::before': {
+                content: '""',
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '3px',
+                background: 'linear-gradient(90deg, #FDD835 0%, #FFFFFF 50%, #FDD835 100%)',
+              },
+            }}
+          >
+            <Box sx={{ mb: 2.5 }}>
+              <Typography 
+                variant="h5" 
+                textAlign="center" 
+                gutterBottom
+                sx={{
+                  fontWeight: 700,
+                  color: '#1B5E20',
+                  fontSize: '1.5rem',
+                }}
+              >
+                Create Account
+              </Typography>
+              <Typography variant="caption" color="text.secondary" textAlign="center" display="block" sx={{ fontSize: '0.7rem' }}>
+                Join Ethio Telecom community
+              </Typography>
+            </Box>
+
+            <Stepper activeStep={activeStep} sx={{ mb: 2.5 }}>
+              {steps.map((label) => (
+                <Step key={label}>
+                  <StepLabel
+                    StepIconProps={{
+                      sx: {
+                        '&.Mui-completed': { color: '#1B5E20' },
+                        '&.Mui-active': { color: '#FDD835' },
+                        '& .MuiStepIcon-text': { fontSize: '0.75rem' },
+                      }
+                    }}
+                    sx={{
+                      '& .MuiStepLabel-label': {
+                        fontSize: '0.7rem',
+                      },
+                    }}
+                  >
+                    {label}
+                  </StepLabel>
+                </Step>
+              ))}
+            </Stepper>
+
+            {apiError && (
+              <Fade in={true}>
+                <Alert 
+                  severity="error" 
+                  sx={{ mb: 2, py: 0, fontSize: '0.75rem' }} 
+                  onClose={() => setApiError("")}
+                >
+                  {apiError}
+                </Alert>
+              </Fade>
+            )}
+
+            {renderStepContent(activeStep)}
+
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 2.5, gap: 1 }}>
+              <Button
+                onClick={handleBack}
+                disabled={activeStep === 0}
+                variant="outlined"
+                size="small"
+                sx={{ 
+                  borderRadius: 2,
+                  borderColor: '#1B5E20',
+                  color: '#1B5E20',
+                  fontSize: '0.8rem',
+                  py: 0.5,
+                  '&:hover': {
+                    borderColor: '#FDD835',
+                    backgroundColor: 'rgba(27, 94, 32, 0.04)',
+                  },
+                }}
+              >
+                Back
+              </Button>
+              
+              {activeStep === steps.length - 1 ? (
+                <Button
+                  variant="contained"
+                  onClick={handleRegister}
+                  disabled={isLoading}
+                  size="small"
+                  endIcon={isLoading ? null : <ArrowForward sx={{ fontSize: 16 }} />}
+                  sx={{
+                    borderRadius: 2,
+                    px: 2.5,
+                    py: 0.5,
+                    fontSize: '0.8rem',
+                    bgcolor: '#1B5E20',
+                    '&:hover': {
+                      bgcolor: '#2E7D32',
+                      boxShadow: '0 4px 12px rgba(27, 94, 32, 0.4)',
+                    },
+                  }}
+                >
+                  {isLoading ? 'Creating...' : 'Register'}
+                </Button>
+              ) : (
+                <Button
+                  variant="contained"
+                  onClick={handleNext}
+                  size="small"
+                  endIcon={<ArrowForward sx={{ fontSize: 16 }} />}
+                  sx={{ 
+                    borderRadius: 2, 
+                    px: 2.5,
+                    py: 0.5,
+                    fontSize: '0.8rem',
+                    bgcolor: '#1B5E20',
+                    '&:hover': {
+                      bgcolor: '#2E7D32',
+                      boxShadow: '0 4px 12px rgba(27, 94, 32, 0.4)',
+                    },
+                  }}
+                >
+                  Next
+                </Button>
+              )}
+            </Box>
+
+            <Box textAlign="center" mt={2}>
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                Already have an account?{" "}
+                <Link
+                  component="button"
+                  onClick={() => navigate("/")}
+                  sx={{
+                    fontWeight: 600,
+                    color: '#1B5E20',
+                    textDecoration: 'none',
+                    fontSize: '0.7rem',
+                    '&:hover': {
+                      color: '#FDD835',
+                      textDecoration: 'underline',
+                    },
+                  }}
+                >
+                  Sign in
+                </Link>
+              </Typography>
+            </Box>
+          </Paper>
+        </Grow>
+      </Container>
+    </Box>
   );
 }
 

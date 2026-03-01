@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Feb 27, 2026 at 10:47 AM
+-- Generation Time: Mar 01, 2026 at 07:43 PM
 -- Server version: 10.4.11-MariaDB
 -- PHP Version: 7.4.3
 
@@ -19,7 +19,7 @@ SET time_zone = "+00:00";
 /*!40101 SET NAMES utf8mb4 */;
 
 --
--- Database: `financetracker`
+-- Database: `finance_tracker`
 --
 
 -- --------------------------------------------------------
@@ -30,12 +30,12 @@ SET time_zone = "+00:00";
 
 CREATE TABLE `transactions` (
   `id` int(11) NOT NULL,
-  `user_id` int(11) DEFAULT NULL,
-  `amount` decimal(10,2) DEFAULT NULL,
-  `type` enum('income','expense') DEFAULT NULL,
-  `category` varchar(100) DEFAULT NULL,
+  `user_id` int(11) NOT NULL,
+  `amount` decimal(10,2) NOT NULL,
+  `type` enum('income','expense') NOT NULL,
+  `category` varchar(50) NOT NULL,
   `description` text DEFAULT NULL,
-  `date` datetime DEFAULT NULL
+  `date` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 --
@@ -43,11 +43,10 @@ CREATE TABLE `transactions` (
 --
 
 INSERT INTO `transactions` (`id`, `user_id`, `amount`, `type`, `category`, `description`, `date`) VALUES
-(1, 7, '200.00', 'income', 'salary', 'monthly', '2026-02-21 21:00:00'),
-(2, 7, '20.00', 'expense', 'transport', NULL, '2026-02-22 00:00:00'),
-(3, 7, '400.00', 'income', 'Food', 'fo', '2026-02-27 00:00:00'),
-(4, 7, '20.00', 'expense', 'transport', NULL, '2026-02-21 21:00:00'),
-(5, 7, '200.00', 'income', 'salary', 'monthly', '2026-02-21 18:00:00');
+(1, 1, '400.00', 'income', 'Food', 'ok', '2026-03-01 11:30:00'),
+(2, 1, '200.00', 'expense', 'Food', 'o', '2026-03-01 11:32:00'),
+(3, 1, '300.00', 'income', 'Salary', 'ok', '2026-03-01 12:08:00'),
+(4, 1, '800.00', 'income', 'Business', 'ok', '2026-03-01 14:37:00');
 
 -- --------------------------------------------------------
 
@@ -57,19 +56,21 @@ INSERT INTO `transactions` (`id`, `user_id`, `amount`, `type`, `category`, `desc
 
 CREATE TABLE `users` (
   `id` int(11) NOT NULL,
-  `username` varchar(100) NOT NULL,
-  `password` varchar(255) NOT NULL
+  `full_name` varchar(100) NOT NULL,
+  `email` varchar(100) NOT NULL,
+  `password` varchar(255) NOT NULL,
+  `security_question` varchar(255) NOT NULL,
+  `security_answer` varchar(255) NOT NULL,
+  `profile_picture` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 --
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`id`, `username`, `password`) VALUES
-(1, 'admin@example.com', 'password'),
-(5, 'addisu', '123456'),
-(6, 'alex', '123456'),
-(7, 'addisu2', '$2b$10$Q3ObAHzV/NcSEc1umwXJ8O0Rs8akJTzcaNRdFyqx/Bp0n832SHXFC');
+INSERT INTO `users` (`id`, `full_name`, `email`, `password`, `security_question`, `security_answer`, `profile_picture`, `created_at`) VALUES
+(1, 'addisu', 'ad@gmail.com', '$2b$10$3EDwtZ.XTwfXP2u//6CKFO20OcTZs7cPN0okYQfcS/i2jBh1x0wsO', 'What city were you born in?', 'AA', '1772389384186.jpg', '2026-03-01 11:21:24');
 
 --
 -- Indexes for dumped tables
@@ -87,7 +88,7 @@ ALTER TABLE `transactions`
 --
 ALTER TABLE `users`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `username` (`username`);
+  ADD UNIQUE KEY `email` (`email`);
 
 --
 -- AUTO_INCREMENT for dumped tables
@@ -97,13 +98,13 @@ ALTER TABLE `users`
 -- AUTO_INCREMENT for table `transactions`
 --
 ALTER TABLE `transactions`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- Constraints for dumped tables
